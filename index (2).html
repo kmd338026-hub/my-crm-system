@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>4-in-1 Control Hub — WhatsApp, Messenger, AI & Orders</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+    <div class="flex flex-col md:flex-row min-h-screen">
+        <!-- Sidebar -->
+        <aside class="w-full md:w-64 bg-slate-900 text-white flex flex-col shrink-0">
+            <div class="p-4 text-lg font-bold border-b border-slate-800">
+                4-in-1 Control Hub
+            </div>
+            <nav class="p-3 space-y-2 flex-1">
+                <button onclick="switchTab('messaging')" id="nav-messaging" class="nav-btn w-full text-left px-4 py-2.5 rounded bg-slate-800 font-medium">
+                    1. WhatsApp & Messenger
+                </button>
+                <button onclick="switchTab('admin')" id="nav-admin" class="nav-btn w-full text-left px-4 py-2.5 rounded hover:bg-slate-800 font-medium">
+                    2. Admin & AI Setup
+                </button>
+                <button onclick="switchTab('pending')" id="nav-pending" class="nav-btn w-full text-left px-4 py-2.5 rounded hover:bg-slate-800 font-medium">
+                    3. Pending Orders
+                </button>
+                <button onclick="switchTab('history')" id="nav-history" class="nav-btn w-full text-left px-4 py-2.5 rounded hover:bg-slate-800 font-medium">
+                    4. Confirmed & Cancelled
+                </button>
+            </nav>
+            <div class="p-4 border-t border-slate-800 text-xs text-slate-300 space-y-1">
+                <div>WhatsApp: <span id="wa-status-badge" class="font-bold text-amber-400">Disconnected</span></div>
+                <div>Messenger: <span id="fb-status-badge" class="font-bold text-slate-400">Token Pending</span></div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-4 md:p-6 overflow-y-auto">
+
+            <!-- 1. UNIFIED MESSAGING -->
+            <section id="tab-messaging" class="tab-panel space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h1 class="text-2xl font-bold">Unified Inbox (WhatsApp & Messenger)</h1>
+                    <div class="flex gap-2">
+                        <button onclick="filterPlatform('all')" class="px-3 py-1.5 rounded bg-slate-800 text-white text-sm">All</button>
+                        <button onclick="filterPlatform('whatsapp')" class="px-3 py-1.5 rounded bg-emerald-600 text-white text-sm">WhatsApp</button>
+                        <button onclick="filterPlatform('facebook')" class="px-3 py-1.5 rounded bg-blue-600 text-white text-sm">Messenger</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 bg-white border rounded-xl shadow-sm overflow-hidden min-h-[540px]">
+                    <!-- Chat List -->
+                    <div class="border-r p-3 space-y-2 overflow-y-auto max-h-[540px]" id="conversation-list">
+                        <div class="text-sm font-semibold text-slate-500 px-2 py-1">Active Conversations</div>
+                        <p class="text-xs text-slate-400 px-2" id="empty-chat-note">No messages yet. Connect WhatsApp QR or Facebook Webhook.</p>
+                    </div>
+
+                    <!-- Chat Thread -->
+                    <div class="lg:col-span-2 flex flex-col justify-between p-4 max-h-[540px]">
+                        <div class="border-b pb-2 mb-3 flex items-center justify-between">
+                            <div>
+                                <div id="active-chat-name" class="font-bold text-slate-800">Select a conversation</div>
+                                <div id="active-chat-meta" class="text-xs text-slate-500">Platform & Sender ID</div>
+                            </div>
+                            <button onclick="openOrderModalFromChat()" class="px-3 py-1.5 text-xs bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded">
+                                + Send to Pending Order
+                            </button>
+                        </div>
+
+                        <div id="message-thread" class="flex-1 overflow-y-auto space-y-2 p-3 bg-slate-50 rounded-lg border mb-3">
+                            <p class="text-sm text-slate-400">Messages will appear here.</p>
+                        </div>
+
+                        <form onsubmit="handleSendMessage(event)" class="flex gap-2">
+                            <input id="reply-input" type="text" placeholder="Write message to send..." class="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                                Send
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. ADMIN & AI SETUP -->
+            <section id="tab-admin" class="tab-panel hidden space-y-6">
+                <h1 class="text-2xl font-bold">Admin Panel, AI System & Website Setup</h1>
+
+                <!-- WhatsApp QR Login -->
+                <div class="bg-white p-5 rounded-xl border shadow-sm">
+                    <h2 class="text-lg font-bold mb-1">WhatsApp Login (QR Code)</h2>
+                    <p class="text-sm text-slate-500 mb-4">Open WhatsApp on phone -> Linked Devices -> Link a Device and scan QR below.</p>
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                        <div id="qr-box" class="w-48 h-48 border-2 border-dashed rounded-lg flex items-center justify-center bg-slate-50">
+                            <span id="qr-placeholder" class="text-xs text-slate-400 text-center px-2">Waiting for QR from server...</span>
+                        </div>
+                        <div class="space-y-2 text-sm">
+                            <div>Status: <strong id="admin-wa-status">Disconnected</strong></div>
+                            <button onclick="refreshConfig()" class="px-3 py-1.5 bg-slate-800 text-white rounded text-xs">Refresh QR / Status</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Platform Specific Websites & AI Prompts -->
+                <div class="bg-white p-5 rounded-xl border shadow-sm space-y-4">
+                    <h2 class="text-lg font-bold">Separate Website & AI Prompt per Platform</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="border p-4 rounded-lg space-y-3 bg-emerald-50/40">
+                            <div class="font-bold text-emerald-800">WhatsApp Website & AI Prompt</div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Website URL for WhatsApp</label>
+                                <input id="wa-website" type="url" placeholder="https://wa-store.example.com" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">AI Prompt for WhatsApp Customers</label>
+                                <textarea id="wa-prompt" rows="4" class="w-full border rounded px-3 py-2 text-sm bg-white" placeholder="Explain products from WhatsApp website, convince customer, and collect Name, Phone, Product, Address, Price..."></textarea>
+                            </div>
+                        </div>
+
+                        <div class="border p-4 rounded-lg space-y-3 bg-blue-50/40">
+                            <div class="font-bold text-blue-800">Facebook Messenger Website & AI Prompt</div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Website URL for Messenger</label>
+                                <input id="fb-website" type="url" placeholder="https://fb-store.example.com" class="w-full border rounded px-3 py-2 text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">AI Prompt for Messenger Customers</label>
+                                <textarea id="fb-prompt" rows="4" class="w-full border rounded px-3 py-2 text-sm bg-white" placeholder="Explain products from Messenger website, convince customer, and collect Name, Phone, Product, Address, Price..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Multiple Websites -->
+                <div class="bg-white p-5 rounded-xl border shadow-sm space-y-3">
+                    <h2 class="text-lg font-bold">Add Product Websites (For AI Knowledge)</h2>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="new-site-name" type="text" placeholder="Store / Website Name" class="border rounded px-3 py-2 text-sm flex-1">
+                        <input id="new-site-url" type="url" placeholder="https://your-product-site.com" class="border rounded px-3 py-2 text-sm flex-1">
+                        <button onclick="addProductWebsite()" class="bg-slate-800 text-white px-4 py-2 rounded text-sm font-medium">Add Website</button>
+                    </div>
+                    <ul id="website-list" class="divide-y border rounded-lg"></ul>
+                </div>
+
+                <!-- API Keys, Facebook Token & Firebase Placeholders -->
+                <div class="bg-white p-5 rounded-xl border shadow-sm space-y-4">
+                    <h2 class="text-lg font-bold">API Keys, Login Password & Firebase Setup</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">AI API Key (Add Your Key)</label>
+                            <input id="ai-api-key" type="password" placeholder="Paste your AI API key here" class="w-full border rounded px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Facebook Page Access Token</label>
+                            <input id="fb-page-token" type="password" placeholder="Paste Facebook Page Access Token" class="w-full border rounded px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Facebook Webhook Verify Token</label>
+                            <input id="fb-verify-token" type="text" placeholder="MY_CUSTOM_VERIFY_TOKEN" class="w-full border rounded px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Dashboard Lock Password (Optional)</label>
+                            <input id="panel-password" type="password" placeholder="Set password for this panel" class="w-full border rounded px-3 py-2 text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Firebase Config JSON (Paste Your Firebase Config Here)</label>
+                        <textarea id="firebase-config-input" rows="4" placeholder='{"apiKey":"YOUR_KEY","authDomain":"YOUR_DOMAIN","projectId":"YOUR_PROJECT_ID"}' class="w-full border rounded px-3 py-2 text-xs font-mono"></textarea>
+                    </div>
+
+                    <button onclick="saveAdminSettings()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold">
+                        Save Admin & AI Settings
+                    </button>
+                    <span id="save-status" class="text-sm text-emerald-700 ml-3 font-medium"></span>
+                </div>
+            </section>
+
+            <!-- 3. PENDING ORDERS -->
+            <section id="tab-pending" class="tab-panel hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h1 class="text-2xl font-bold">Pending Orders (Serial List)</h1>
+                    <button onclick="openAddOrderForm()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                        + Add / Test Order (5 Fields)
+                    </button>
+                </div>
+
+                <!-- Add Order Form (Requires all 5 fields) -->
+                <div id="add-order-box" class="hidden bg-white p-4 rounded-xl border shadow-sm space-y-3">
+                    <div class="font-bold text-sm">New Order Entry (All 5 Required: Name, Number, Product Name, Address, Price)</div>
+                    <form onsubmit="submitNewOrder(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                        <input id="ord-name" type="text" required placeholder="Customer Name" class="border rounded px-3 py-2 text-sm">
+                        <input id="ord-phone" type="text" required placeholder="Phone Number" class="border rounded px-3 py-2 text-sm">
+                        <input id="ord-product" type="text" required placeholder="Product Name" class="border rounded px-3 py-2 text-sm">
+                        <input id="ord-address" type="text" required placeholder="Address" class="border rounded px-3 py-2 text-sm">
+                        <input id="ord-price" type="text" required placeholder="Price" class="border rounded px-3 py-2 text-sm">
+                        <div class="sm:col-span-2 lg:col-span-5 flex justify-end gap-2 mt-1">
+                            <button type="button" onclick="closeAddOrderForm()" class="px-3 py-1.5 border rounded text-sm">Cancel</button>
+                            <button type="submit" class="px-4 py-1.5 bg-emerald-600 text-white rounded text-sm font-medium">Add to Pending</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Serial Order List -->
+                <div class="bg-white rounded-xl border shadow-sm overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="bg-slate-100 border-b">
+                                <th class="p-3"># Serial</th>
+                                <th class="p-3">Name</th>
+                                <th class="p-3">Number</th>
+                                <th class="p-3">Product Name</th>
+                                <th class="p-3">Address</th>
+                                <th class="p-3">Price</th>
+                                <th class="p-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pending-orders-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- Selected Order Detail Box -->
+                <div id="order-detail-card" class="hidden bg-white p-5 rounded-xl border shadow-sm space-y-2">
+                    <h3 class="font-bold text-lg">Selected Order Details</h3>
+                    <div id="order-detail-content" class="text-sm space-y-1"></div>
+                </div>
+            </section>
+
+            <!-- 4. CONFIRMED & CANCELLED HISTORY -->
+            <section id="tab-history" class="tab-panel hidden space-y-6">
+                <h1 class="text-2xl font-bold">Confirmed & Cancelled Orders</h1>
+
+                <div class="bg-white p-5 rounded-xl border shadow-sm">
+                    <h2 class="text-lg font-bold text-emerald-700 mb-3">Confirmed Orders</h2>
+                    <div id="confirmed-list" class="space-y-2 text-sm"></div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border shadow-sm">
+                    <h2 class="text-lg font-bold text-rose-700 mb-3">Cancelled Orders</h2>
+                    <div id="cancelled-list" class="space-y-2 text-sm"></div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        const state = {
+            platformFilter: 'all',
+            conversations: {},
+            activeChatKey: null,
+            websites: [],
+            pendingOrders: [],
+            confirmedOrders: [],
+            cancelledOrders: []
+        };
+
+        function loadLocalState() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('crm_hub_state_v1') || '{}');
+                if (saved.conversations) state.conversations = saved.conversations;
+                if (saved.websites) state.websites = saved.websites;
+                if (saved.pendingOrders) state.pendingOrders = saved.pendingOrders;
+                if (saved.confirmedOrders) state.confirmedOrders = saved.confirmedOrders;
+                if (saved.cancelledOrders) state.cancelledOrders = saved.cancelledOrders;
+            } catch (e) {}
+        }
+
+        function saveLocalState() {
+            localStorage.setItem('crm_hub_state_v1', JSON.stringify({
+                conversations: state.conversations,
+                websites: state.websites,
+                pendingOrders: state.pendingOrders,
+                confirmedOrders: state.confirmedOrders,
+                cancelledOrders: state.cancelledOrders
+            }));
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById('tab-' + tabName).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('bg-slate-800'));
+            const activeBtn = document.getElementById('nav-' + tabName);
+            if (activeBtn) activeBtn.classList.add('bg-slate-800');
+        }
+
+        function filterPlatform(plat) {
+            state.platformFilter = plat;
+            renderConversations();
+        }
+
+        function addIncomingMessage(msg) {
+            const key = `${msg.platform}:${msg.sender}`;
+            if (!state.conversations[key]) {
+                state.conversations[key] = {
+                    key,
+                    platform: msg.platform,
+                    sender: msg.sender,
+                    senderName: msg.senderName || msg.sender,
+                    messages: []
+                };
+            }
+            state.conversations[key].messages.push({
+                direction: 'in',
+                text: msg.text,
+                time: msg.timestamp || new Date().toISOString()
+            });
+            if (!state.activeChatKey) {
+                state.activeChatKey = key;
+            }
+            saveLocalState();
+            renderConversations();
+            renderThread();
+        }
+
+        function renderConversations() {
+            const listEl = document.getElementById('conversation-list');
+            const keys = Object.keys(state.conversations).filter(k => {
+                if (state.platformFilter === 'all') return true;
+                return state.conversations[k].platform === state.platformFilter;
+            });
+
+            if (keys.length === 0) {
+                listEl.innerHTML = `<div class="text-sm font-semibold text-slate-500 px-2 py-1">Active Conversations</div>
+                <p class="text-xs text-slate-400 px-2">No conversations for this filter.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = `<div class="text-sm font-semibold text-slate-500 px-2 py-1">Active Conversations</div>` + keys.map(k => {
+                const c = state.conversations[k];
+                const lastMsg = c.messages[c.messages.length - 1]?.text || '';
+                const badgeClass = c.platform === 'whatsapp' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800';
+                const activeClass = state.activeChatKey === k ? 'bg-slate-100 border-slate-400' : 'bg-white border-slate-200';
+                return `
+                    <button onclick="selectChat('${k}')" class="w-full text-left p-2.5 rounded-lg border ${activeClass} hover:bg-slate-50 transition">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="font-semibold text-sm truncate">${escapeHtml(c.senderName)}</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded font-bold uppercase ${badgeClass}">${c.platform}</span>
+                        </div>
+                        <div class="text-xs text-slate-500 truncate mt-1">${escapeHtml(lastMsg)}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectChat(key) {
+            state.activeChatKey = key;
+            renderConversations();
+            renderThread();
+        }
+
+        function renderThread() {
+            const threadEl = document.getElementById('message-thread');
+            const nameEl = document.getElementById('active-chat-name');
+            const metaEl = document.getElementById('active-chat-meta');
+
+            const chat = state.conversations[state.activeChatKey];
+            if (!chat) {
+                nameEl.textContent = 'Select a conversation';
+                metaEl.textContent = 'Platform & Sender ID';
+                threadEl.innerHTML = `<p class="text-sm text-slate-400">Messages will appear here.</p>`;
+                return;
+            }
+
+            nameEl.textContent = chat.senderName;
+            metaEl.textContent = `${chat.platform.toUpperCase()} • ${chat.sender}`;
+
+            threadEl.innerHTML = chat.messages.map(m => {
+                const isOut = m.direction === 'out';
+                return `
+                    <div class="flex ${isOut ? 'justify-end' : 'justify-start'}">
+                        <div class="max-w-[80%] px-3 py-2 rounded-lg text-sm ${isOut ? 'bg-blue-600 text-white' : 'bg-white border text-slate-800'}">
+                            <div>${escapeHtml(m.text)}</div>
+                            <div class="text-[10px] opacity-70 mt-1">${new Date(m.time).toLocaleTimeString()}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            threadEl.scrollTop = threadEl.scrollHeight;
+        }
+
+        async function handleSendMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('reply-input');
+            const text = input.value.trim();
+            const chat = state.conversations[state.activeChatKey];
+            if (!text || !chat) return;
+
+            try {
+                const res = await fetch('/api/send-message', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        platform: chat.platform,
+                        recipient: chat.sender,
+                        message: text
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(data.error || 'Failed to send message');
+                    return;
+                }
+                chat.messages.push({ direction: 'out', text, time: new Date().toISOString() });
+                input.value = '';
+                saveLocalState();
+                renderThread();
+                renderConversations();
+            } catch (err) {
+                alert('Error sending message: ' + err.message);
+            }
+        }
+
+        function addProductWebsite() {
+            const nameInput = document.getElementById('new-site-name');
+            const urlInput = document.getElementById('new-site-url');
+            const name = nameInput.value.trim();
+            const url = urlInput.value.trim();
+            if (!name || !url) return;
+
+            state.websites.push({ id: Date.now(), name, url });
+            nameInput.value = '';
+            urlInput.value = '';
+            saveLocalState();
+            renderWebsites();
+        }
+
+        function removeWebsite(id) {
+            state.websites = state.websites.filter(w => w.id !== id);
+            saveLocalState();
+            renderWebsites();
+        }
+
+        function renderWebsites() {
+            const list = document.getElementById('website-list');
+            if (state.websites.length === 0) {
+                list.innerHTML = `<li class="p-3 text-xs text-slate-400">No extra websites added yet.</li>`;
+                return;
+            }
+            list.innerHTML = state.websites.map(w => `
+                <li class="p-3 flex items-center justify-between gap-2 text-sm">
+                    <div>
+                        <strong>${escapeHtml(w.name)}</strong> — <a href="${escapeHtml(w.url)}" target="_blank" class="text-blue-600 underline">${escapeHtml(w.url)}</a>
+                    </div>
+                    <button onclick="removeWebsite(${w.id})" class="text-xs text-rose-600 font-semibold">Remove</button>
+                </li>
+            `).join('');
+        }
+
+        async function saveAdminSettings() {
+            const payload = {
+                waWebsite: document.getElementById('wa-website').value.trim(),
+                fbWebsite: document.getElementById('fb-website').value.trim(),
+                waPrompt: document.getElementById('wa-prompt').value,
+                fbPrompt: document.getElementById('fb-prompt').value,
+                aiApiKey: document.getElementById('ai-api-key').value.trim(),
+                fbPageToken: document.getElementById('fb-page-token').value.trim(),
+                fbVerifyToken: document.getElementById('fb-verify-token').value.trim(),
+                websites: state.websites
+            };
+            saveLocalState();
+
+            try {
+                const res = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const statusEl = document.getElementById('save-status');
+                if (res.ok) {
+                    statusEl.textContent = 'Saved!';
+                    updateFbBadge();
+                    setTimeout(() => { statusEl.textContent = ''; }, 2500);
+                } else {
+                    statusEl.textContent = 'Error saving';
+                }
+            } catch (e) {
+                alert('Save failed: ' + e.message);
+            }
+        }
+
+        function updateFbBadge() {
+            const token = document.getElementById('fb-page-token').value.trim();
+            const el = document.getElementById('fb-status-badge');
+            el.textContent = token ? 'Token Set' : 'Token Pending';
+            el.className = token ? 'font-bold text-blue-400' : 'font-bold text-slate-400';
+        }
+
+        function openAddOrderForm() {
+            document.getElementById('add-order-box').classList.remove('hidden');
+        }
+
+        function closeAddOrderForm() {
+            document.getElementById('add-order-box').classList.add('hidden');
+        }
+
+        function openOrderModalFromChat() {
+            switchTab('pending');
+            openAddOrderForm();
+            const chat = state.conversations[state.activeChatKey];
+            if (chat) {
+                document.getElementById('ord-name').value = chat.senderName || '';
+            }
+        }
+
+        function submitNewOrder(e) {
+            e.preventDefault();
+            const order = {
+                id: 'ORD-' + Date.now().toString().slice(-6),
+                name: document.getElementById('ord-name').value.trim(),
+                phone: document.getElementById('ord-phone').value.trim(),
+                product: document.getElementById('ord-product').value.trim(),
+                address: document.getElementById('ord-address').value.trim(),
+                price: document.getElementById('ord-price').value.trim(),
+                createdAt: new Date().toLocaleString()
+            };
+
+            if (!order.name || !order.phone || !order.product || !order.address || !order.price) {
+                alert('All 5 fields (Name, Number, Product Name, Address, Price) are required.');
+                return;
+            }
+
+            state.pendingOrders.push(order);
+            e.target.reset();
+            closeAddOrderForm();
+            saveLocalState();
+            renderOrders();
+        }
+
+        function inspectOrder(index) {
+            const o = state.pendingOrders[index];
+            if (!o) return;
+            const card = document.getElementById('order-detail-card');
+            const content = document.getElementById('order-detail-content');
+            card.classList.remove('hidden');
+            content.innerHTML = `
+                <div><strong>Serial:</strong> #${index + 1} (${escapeHtml(o.id)})</div>
+                <div><strong>Name:</strong> ${escapeHtml(o.name)}</div>
+                <div><strong>Number:</strong> ${escapeHtml(o.phone)}</div>
+                <div><strong>Product Name:</strong> ${escapeHtml(o.product)}</div>
+                <div><strong>Address:</strong> ${escapeHtml(o.address)}</div>
+                <div><strong>Price:</strong> ${escapeHtml(o.price)}</div>
+                <div><strong>Time:</strong> ${escapeHtml(o.createdAt)}</div>
+            `;
+        }
+
+        function confirmOrder(index) {
+            const [item] = state.pendingOrders.splice(index, 1);
+            if (!item) return;
+            item.status = 'Confirmed';
+            item.updatedAt = new Date().toLocaleString();
+            state.confirmedOrders.unshift(item);
+            document.getElementById('order-detail-card').classList.add('hidden');
+            saveLocalState();
+            renderOrders();
+        }
+
+        function cancelOrder(index) {
+            const [item] = state.pendingOrders.splice(index, 1);
+            if (!item) return;
+            item.status = 'Cancelled';
+            item.updatedAt = new Date().toLocaleString();
+            state.cancelledOrders.unshift(item);
+            document.getElementById('order-detail-card').classList.add('hidden');
+            saveLocalState();
+            renderOrders();
+        }
+
+        function renderOrders() {
+            const tbody = document.getElementById('pending-orders-tbody');
+            if (state.pendingOrders.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400">No pending orders.</td></tr>`;
+            } else {
+                tbody.innerHTML = state.pendingOrders.map((o, idx) => `
+                    <tr class="border-b hover:bg-slate-50 cursor-pointer" onclick="inspectOrder(${idx})">
+                        <td class="p-3 font-semibold">#${idx + 1}</td>
+                        <td class="p-3">${escapeHtml(o.name)}</td>
+                        <td class="p-3">${escapeHtml(o.phone)}</td>
+                        <td class="p-3">${escapeHtml(o.product)}</td>
+                        <td class="p-3">${escapeHtml(o.address)}</td>
+                        <td class="p-3 font-medium">${escapeHtml(o.price)}</td>
+                        <td class="p-3 space-x-1" onclick="event.stopPropagation()">
+                            <button onclick="confirmOrder(${idx})" class="px-2.5 py-1 bg-emerald-600 text-white rounded text-xs font-medium">Confirm</button>
+                            <button onclick="cancelOrder(${idx})" class="px-2.5 py-1 bg-rose-600 text-white rounded text-xs font-medium">Cancel</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            const confEl = document.getElementById('confirmed-list');
+            confEl.innerHTML = state.confirmedOrders.length === 0
+                ? `<p class="text-slate-400">No confirmed orders yet.</p>`
+                : state.confirmedOrders.map(o => `
+                    <div class="p-3 border rounded-lg bg-emerald-50/50 flex flex-wrap justify-between gap-2">
+                        <div><strong>${escapeHtml(o.name)}</strong> (${escapeHtml(o.phone)}) — ${escapeHtml(o.product)} — <strong>${escapeHtml(o.price)}</strong></div>
+                        <div class="text-xs text-slate-500">${escapeHtml(o.address)} • ${escapeHtml(o.updatedAt || '')}</div>
+                    </div>
+                `).join('');
+
+            const cancEl = document.getElementById('cancelled-list');
+            cancEl.innerHTML = state.cancelledOrders.length === 0
+                ? `<p class="text-slate-400">No cancelled orders yet.</p>`
+                : state.cancelledOrders.map(o => `
+                    <div class="p-3 border rounded-lg bg-rose-50/50 flex flex-wrap justify-between gap-2">
+                        <div><strong>${escapeHtml(o.name)}</strong> (${escapeHtml(o.phone)}) — ${escapeHtml(o.product)} — <strong>${escapeHtml(o.price)}</strong></div>
+                        <div class="text-xs text-slate-500">${escapeHtml(o.address)} • ${escapeHtml(o.updatedAt || '')}</div>
+                    </div>
+                `).join('');
+        }
+
+        function renderQr(qrString) {
+            const box = document.getElementById('qr-box');
+            if (!qrString) return;
+            box.innerHTML = '';
+            const canvas = document.createElement('canvas');
+            box.appendChild(canvas);
+            QRCode.toCanvas(canvas, qrString, { width: 176 }, function (err) {
+                if (err) {
+                    box.innerHTML = `<span class="text-xs text-rose-500">QR render error</span>`;
+                }
+            });
+        }
+
+        function updateWaStatus(status) {
+            document.getElementById('wa-status-badge').textContent = status;
+            document.getElementById('admin-wa-status').textContent = status;
+        }
+
+        async function refreshConfig() {
+            try {
+                const res = await fetch('/api/config');
+                const data = await res.json();
+                updateWaStatus(data.waStatus || 'Disconnected');
+                if (data.qr) renderQr(data.qr);
+                if (data.config) {
+                    if (data.config.waWebsite) document.getElementById('wa-website').value = data.config.waWebsite;
+                    if (data.config.fbWebsite) document.getElementById('fb-website').value = data.config.fbWebsite;
+                    if (data.config.waPrompt) document.getElementById('wa-prompt').value = data.config.waPrompt;
+                    if (data.config.fbPrompt) document.getElementById('fb-prompt').value = data.config.fbPrompt;
+                    if (data.config.fbPageToken) document.getElementById('fb-page-token').value = data.config.fbPageToken;
+                    if (data.config.fbVerifyToken) document.getElementById('fb-verify-token').value = data.config.fbVerifyToken;
+                    if (Array.isArray(data.config.websites) && data.config.websites.length > 0) {
+                        state.websites = data.config.websites;
+                        renderWebsites();
+                    }
+                    updateFbBadge();
+                }
+            } catch (e) {}
+        }
+
+        function connectSocket() {
+            const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const ws = new WebSocket(`${proto}//${location.host}`);
+            ws.onmessage = (event) => {
+                try {
+                    const payload = JSON.parse(event.data);
+                    if (payload.type === 'WA_QR') {
+                        updateWaStatus('Scan Required');
+                        renderQr(payload.qr);
+                    } else if (payload.type === 'WA_STATUS') {
+                        updateWaStatus(payload.status);
+                    } else if (payload.type === 'NEW_MESSAGE') {
+                        addIncomingMessage(payload.data);
+                    }
+                } catch (e) {}
+            };
+            ws.onclose = () => {
+                setTimeout(connectSocket, 3000);
+            };
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        loadLocalState();
+        renderConversations();
+        renderThread();
+        renderWebsites();
+        renderOrders();
+        refreshConfig();
+        connectSocket();
+    </script>
+</body>
+</html>
